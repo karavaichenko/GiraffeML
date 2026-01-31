@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Детектор жирафов</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🦒 Детектор жирафов в видео</h1>
+        </header>
+
+        <div class="main-content">
+            <div class="upload-section">
+                <h2>Загрузите видео</h2>
+                <p>Поддерживаемые форматы: MP4, AVI, MOV, MKV, WebM</p>
+
+                <div class="upload-area" onclick="document.getElementById('videoInput').click()">
+                    <div class="upload-icon">🎬</div>
+                    <p>Нажмите для выбора видео файла</p>
+                    <p><small>Максимальный размер: 500MB</small></p>
+                </div>
+
+                <input type="file" id="videoInput" accept="video/*" onchange="handleVideoSelect(event)" style="display: none;">
+
+                <div style="margin-top: 20px;">
+                    <label for="fpsSelect">Кадров в секунду для анализа:</label>
+                    <select id="fpsSelect" class="form-control" style="margin: 10px 0; padding: 10px;">
+                        <option value="1">1 кадр/сек (быстро)</option>
+                        <option value="2">2 кадра/сек</option>
+                        <option value="5">5 кадров/сек (детально)</option>
+                        <option value="10">10 кадров/сек (макс)</option>
+                    </select>
+                </div>
+
+                <div style="text-align: center; margin-top: 20px;">
+                    <button class="btn" onclick="processVideo()" id="processVideoBtn" disabled>
+                        Начать обработку видео
+                    </button>
+                    <button class="btn" onclick="clearVideo()">
+                        Очистить
+                    </button>
+                </div>
+
+                <!-- Прогресс обработки видео -->
+                <div id="videoProgressStages" style="display: none; margin-top: 15px; font-size: 12px; background: #f8f9fa; padding: 10px; border-radius: 5px;">
+                <div style="display: flex; justify-content: space-between; padding: 3px 0;">
+                    <span>Этап 1: Инициализация</span>
+                    <span>⏳</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding: 3px 0;">
+                    <span>Этап 2: Извлечение кадров</span>
+                    <span>⏳</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding: 3px 0;">
+                    <span>Этап 3: Детекция жирафов</span>
+                    <span>⏳</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding: 3px 0;">
+                    <span>Этап 5: Сохранение в БД</span>
+                    <span>⏳</span>
+                </div>
+            </div>
+            </div>
+
+            <!-- Статистика видео -->
+            <div class="stats-section">
+                <h2>Статистика по видео</h2>
+
+                <div id="videoStats" style="display: none;">
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-label">Длительность</div>
+                            <div class="stat-value" id="videoDuration">0</div>
+                            <div class="stat-label">секунд</div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-label">Обнаружено</div>
+                            <div class="stat-value" id="videoGiraffes">0</div>
+                            <div class="stat-label">жирафов</div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-label">Кадров</div>
+                            <div class="stat-value" id="videoFrames">0</div>
+                            <div class="stat-label">обработано</div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-label">Максимум</div>
+                            <div class="stat-value" id="videoMax">0</div>
+                            <div class="stat-label">в кадре</div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 20px;">
+                        <h4>Жирафы по времени</h4>
+                        <canvas id="videoChart" height="250"></canvas>
+                    </div>
+
+                    <div style="margin-top: 20px; text-align: center;">
+                        <button id="downloadReportBtn" class="btn" style="display: none;" onclick="downloadVideoReport()">
+                            📊 Скачать отчет в Excel
+                        </button>
+                    </div>
+                </div>
+
+                <div id="noVideoStats" style="text-align: center; padding: 40px;">
+                    <p>Загрузите видео для просмотра статистики</p>
+                </div>
+            </div>
+
+            <!-- История обработки видео -->
+            <div class="result-section">
+                <h2>📋 История обработки видео</h2>
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Файл</th>
+                            <th>Длительность</th>
+                            <th>Жирафов</th>
+                            <th>Статус</th>
+                            <th>Дата</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody id="videoHistoryTable">
+                        {% for video in video_history %}
+                        <tr>
+                            <td>{{ video.id }}</td>
+                            <td>{{ video.original_filename[:30] }}{% if video.original_filename|length > 30 %}...{% endif %}</td>
+                            <td>{{ "%.1f"|format(video.duration) if video.duration else 0 }} сек</td>
+                            <td>{{ video.total_giraffes or 0 }}</td>
+                            <td>
+                                {% if video.status == 'completed' %}
+                                <span class="status-success">✓ Завершено</span>
+                                {% elif video.status == 'processing' %}
+                                <span class="status-processing">⏳ Обработка</span>
+                                {% else %}
+                                <span class="status-error">✗ Ошибка</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ video.created_at.strftime('%d.%m %H:%M') }}</td>
+                            <td>
+                                <button class="btn" style="padding: 5px 10px; font-size: 12px;"
+                                        onclick="loadVideoResult({{ video.id }})">
+                                    Просмотр
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/video.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+/.venv/
+/.idea/
+yolov8n.pt
+/uploads/
+__pycache__
+.env
